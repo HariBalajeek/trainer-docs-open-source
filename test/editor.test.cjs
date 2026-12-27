@@ -1,0 +1,24 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../public/index.html'),'utf8');
+test('public editor: reference, amount, privacy and attachments',()=>{
+ const ids=new Map(),handlers={},data=new Map();
+ const el=id=>{if(!ids.has(id))ids.set(id,{value:'',innerHTML:'',textContent:'',style:{},dataset:{},classList:{add(){},remove(){}},clientWidth:900});return ids.get(id)};
+ const sandbox={crypto:crypto.webcrypto,document:{getElementById:el,querySelectorAll:()=>[],addEventListener:(t,f)=>handlers[t]=f},window:{addEventListener(){}},localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},confirm:()=>true,prompt:()=> 'Saved copy',setTimeout:()=>1,clearTimeout(){},console};
+ const c=vm.createContext(sandbox);const code=html.match(/<script>\s*([\s\S]+)<\/script>/)[1];vm.runInContext(code,c);const run=s=>vm.runInContext(s,c);
+ assert.equal(el('editor-total').textContent,'₹0.00');
+ assert.equal(run('doc.profile.name'),'');
+ run("doc.profile.name='Sample Trainer';doc.date='2026-11-27';doc.items[0].quantity=2;doc.items[0].rate=3300;doc.items[1].rate=1000;doc.items[2].rate=2000;changed()");
+ assert.equal(el('editor-total').textContent,'₹9,600.00');
+ assert.match(el('invoice-number').value,/^INV-20261127-SAMPLE-TRAINER-[A-F0-9]{24}$/);
+ const ref=el('invoice-number').value;assert.equal(run('invoiceNumber(doc)'),ref);assert.notEqual(run("invoiceNumber(make('workshop',doc.profile))"),ref);
+ run("doc.attachments.pan=attachment({data:'data:image/jpeg;base64,AAAA',width:800,height:450});changed()");
+ assert.match(el('paper').innerHTML,/Supporting documents/);
+ assert.doesNotMatch(data.get('trainer-docs-v1'),/data:image\/jpeg/);
+ el('save').onclick();assert.equal(run('store.copies[0].doc.attachments.pan'),null);
+ run('doc.showAttachments=false;changed()');assert.doesNotMatch(el('paper').innerHTML,/Supporting documents/);
+ assert.equal(run("attachment({data:['data:image/jpeg;base64,AAAA'],width:1,height:1})"),null);
+ assert.equal(run("attachment({data:'https://example.com/pan.jpg',width:800,height:450})"),null);
+ assert.doesNotMatch(html,/40404482691|Ansnicore Solutions|Hari Balajee K|Suvarn Mandir/);
+ assert.doesNotMatch(html,/action="\/api\/index"/);
+ assert.equal(run("cashWords(9600)"),'Nine thousand six hundred rupees only.');
+});
