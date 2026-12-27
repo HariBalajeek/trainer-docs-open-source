@@ -39,7 +39,7 @@ function create(doc,ref,words){
  function section(s){row([s,'','','',''],[2,2,2,2,2],23,merged)}
  function meta(label,value){let v=String(value??'');row([label,v],[3,0],Math.min(160,Math.max(22,Math.ceil(v.length/40)*17)),r=>'B'+r+':E'+r)}
  row([doc.title||'Document'],[1],30,merged);if(doc.subtitle)row([doc.subtitle],[],20,merged);
- meta('Document number',ref);if(doc.reference)meta('External reference',doc.reference);meta('Date',doc.date);
+ meta('Date',doc.date);meta('Time',doc.time||'');
  section('Submitted by');meta('Name',doc.profile.name);if(doc.profile.role)meta('Designation',doc.profile.role);if(doc.profile.contact)meta('Contact / address',doc.profile.contact);
  section('Submitted to');meta('Recipient',doc.recipient);if(doc.recipientDetails)meta('Recipient details',doc.recipientDetails);
  if(doc.details.some(v=>v.label||v.value)){section('Additional information');for(const v of doc.details)if(v.label||v.value)meta(v.label,v.value)}
@@ -55,9 +55,9 @@ function create(doc,ref,words){
  if(images.length){
    const arows=[], anchors=[], drawingRels=[];let rownum=1;
    const label=(r,v,style=3)=>'<row r="'+r+'" ht="24" customHeight="1">'+cell(r,0,v,style)+'</row>';
-   arows.push(label(rownum++,'Supporting documents',1));arows.push(label(rownum++,ref,0));
+   arows.push(label(rownum++,'Supporting documents',1));arows.push(label(rownum++,[(doc.profile||{}).name,doc.date,doc.time].filter(Boolean).join(' · '),0));
    images.forEach(([key,img],i)=>{
-     const title=key==='photo'?'Trainer photo':'PAN card';arows.push(label(rownum++,title));const start=rownum-1;
+     const title=({pan:'PAN card',accommodation:'Accommodation bill',travel:'Travel bill'}[key]||'Supporting image');arows.push(label(rownum++,title));const start=rownum-1;
      const scale=Math.min(1,620/img.width,350/img.height);const w=Math.round(img.width*scale),h=Math.round(img.height*scale);const cx=w*9525,cy=h*9525;
      const rId='rId'+(i+1),file='image'+(i+1)+'.jpeg';
      const raw=atob(img.data.split(',')[1]);files['xl/media/'+file]=Uint8Array.from(raw,ch=>ch.charCodeAt(0));
