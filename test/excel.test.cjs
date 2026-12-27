@@ -1,17 +1,17 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),{create}=require('../public/excel.js');
-const doc={title:'Workshop Payment Request',subtitle:'Honorarium',date:'2026-11-27',reference:'',profile:{name:'Sample Trainer',role:'Technical Trainer',accountHolder:'Sample Trainer',accountNumber:'00001234',branch:'Example',ifsc:'TEST0000001'},recipient:'Sample College',recipientDetails:'',details:[{label:'Topic',value:'AI Tools'}],message:'Kindly process payment.',showItems:true,items:[{name:'Training',description:'2 days',quantity:2,rate:3300},{name:'Accommodation',description:'',quantity:1,rate:1000},{name:'Travel',description:'',quantity:1,rate:2000}],showBank:true,showAttachments:false,attachments:{}};
+const doc={title:'Invoice',subtitle:'Honorarium',date:'2026-11-27',time:'09:15',reference:'',profile:{name:'Sample Trainer',role:'Technical Trainer',accountHolder:'Sample Trainer',accountNumber:'00001234',branch:'Example',ifsc:'TEST0000001'},recipient:'Sample College',recipientDetails:'',details:[{label:'Topic',value:'AI Tools'}],message:'Kindly process payment.',showItems:true,items:[{name:'Training',description:'2 days',quantity:2,rate:3300},{name:'Accommodation',description:'',quantity:1,rate:1000},{name:'Travel',description:'',quantity:1,rate:2000}],showBank:true,showAttachments:false,attachments:{}};
 function unzipStore(bytes){const a=Buffer.from(bytes),m={};let p=0;while(a.readUInt32LE(p)===0x04034b50){const n=a.readUInt16LE(p+26),size=a.readUInt32LE(p+18),name=a.subarray(p+30,p+30+n).toString();m[name]=a.subarray(p+30+n,p+30+n+size);p+=30+n+size}return m}
 test('Excel contains formulas, correct totals and account as text',()=>{
- const ref='INV-20261127-SAMPLE-TRAINER-000000000000000000000001',buf=create(doc,ref,'Nine thousand six hundred rupees only.'),parts=unzipStore(buf),xml=parts['xl/worksheets/sheet1.xml'].toString();
+ const ref='INV-SAMPLE-TRAINER-20261127-0915',buf=create(doc,ref,'Nine thousand six hundred rupees only.'),parts=unzipStore(buf),xml=parts['xl/worksheets/sheet1.xml'].toString();
  assert.match(xml,/<f>ROUND\(C\d+\*D\d+,2\)<\/f><v>6600<\/v>/);
  assert.match(xml,/<f>SUM\(E\d+:E\d+\)<\/f><v>9600<\/v>/);
  assert.match(xml,/t="inlineStr"><is><t xml:space="preserve">00001234<\/t>/);
- assert.match(xml,new RegExp(ref));assert.equal(parts['xl/worksheets/sheet2.xml'],undefined);
+ assert.doesNotMatch(xml,new RegExp(ref));assert.match(xml,/09:15/);assert.equal(parts['xl/worksheets/sheet2.xml'],undefined);
  const attachment={data:'data:image/jpeg;base64,AAAA',width:400,height:200};
- const withImages={...doc,showAttachments:true,attachments:{photo:attachment,pan:attachment}};
+ const withImages={...doc,showAttachments:true,attachments:{pan:attachment,accommodation:attachment,travel:attachment}};
  const second=unzipStore(create(withImages,ref,''));
  assert.ok(second['xl/worksheets/sheet2.xml']);assert.ok(second['xl/media/image1.jpeg']);assert.ok(second['xl/media/image2.jpeg']);
- assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="PAN card"/);
+ assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="PAN card"/);assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="Accommodation bill"/);assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="Travel bill"/);assert.ok(second['xl/media/image3.jpeg']);
  // Exported untrusted user values are inline strings, never formulas.
  const unsafe=unzipStore(create({...doc,recipient:'=1+1'},ref,''));
  assert.match(unsafe['xl/worksheets/sheet1.xml'].toString(),/t="inlineStr"><is><t xml:space="preserve">=1\+1<\/t>/);
