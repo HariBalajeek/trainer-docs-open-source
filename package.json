@@ -1,8 +1,10 @@
 {
-  "name": "trainer-docs",
+  "name": "ansnicore-invoice-generator",
   "version": "1.0.0",
-  "description": "Open-source, local-first professional documents for trainers and freelancers.",
+  "description": "Local-first invoice generator for Ansnicore Solutions.",
   "license": "MIT",
-  "private": false,
-  "scripts": {"test": "node --test test/*.test.cjs"}
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.cjs"
+  }
 }
