@@ -51,14 +51,18 @@ function create(doc,ref,words){
    const end=n;row(['Total amount','','','',doc.items.length?{formula:'SUM(E'+first+':E'+end+')',value:sum/100}:0],[3,3,3,3,5],24,r=>'A'+r+':D'+r);if(words)meta('Amount in words',words);
  }
  if(doc.showBank){const p=doc.profile,bank=[['Account holder',p.accountHolder],['Account number',p.accountNumber],['Bank',p.bank],['Branch',p.branch],['IFSC',p.ifsc],['PAN number',p.panNumber]].filter(([,v])=>v);if(bank.length){section('Bank details for payment');for(const [k,v] of bank)meta(k,v)}}
- const images=doc.showAttachments?Object.entries(doc.attachments||{}).filter(([,v])=>v&&/^data:image\/jpeg;base64,/.test(v.data||'')):[];
+ const labels={pan:'PAN card',accommodation:'Accommodation bill',travel:'Travel bill'};
+ const images=doc.showAttachments?Object.entries(labels).flatMap(([key,label])=>{
+   const value=doc.attachments?.[key],list=(key==='pan'?[value]:Array.isArray(value)?value:[value]).filter(v=>v&&/^data:image\/jpeg;base64,/.test(v.data||''));
+   return list.map((img,i)=>({img,title:label+(key!=='pan'&&list.length>1?' '+(i+1):'')}));
+ }):[];
  const files={'xl/worksheets/sheet1.xml':sheet(rows,merges),'xl/styles.xml':styleXml};
  if(images.length){
    const arows=[], anchors=[], drawingRels=[];let rownum=1;
    const label=(r,v,style=3)=>'<row r="'+r+'" ht="24" customHeight="1">'+cell(r,0,v,style)+'</row>';
    arows.push(label(rownum++,'Supporting documents',1));arows.push(label(rownum++,[(doc.profile||{}).name,doc.date,doc.time].filter(Boolean).join(' · '),0));
-   images.forEach(([key,img],i)=>{
-     const title=({pan:'PAN card',accommodation:'Accommodation bill',travel:'Travel bill'}[key]||'Supporting image');arows.push(label(rownum++,title));const start=rownum-1;
+   images.forEach(({img,title},i)=>{
+     arows.push(label(rownum++,title));const start=rownum-1;
      const scale=Math.min(1,620/img.width,350/img.height);const w=Math.round(img.width*scale),h=Math.round(img.height*scale);const cx=w*9525,cy=h*9525;
      const rId='rId'+(i+1),file='image'+(i+1)+'.jpeg';
      const raw=atob(img.data.split(',')[1]);files['xl/media/'+file]=Uint8Array.from(raw,ch=>ch.charCodeAt(0));

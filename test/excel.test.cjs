@@ -8,10 +8,20 @@ test('Excel contains formulas, correct totals and account as text',()=>{
  assert.match(xml,/t="inlineStr"><is><t xml:space="preserve">00001234<\/t>/);
  assert.doesNotMatch(xml,new RegExp(ref));assert.match(xml,/09:15/);assert.match(xml,/Type of Training/);assert.match(xml,/Workshop/);assert.match(xml,/PAN number/);assert.match(xml,/TESTX1234Z/);assert.match(xml,/Contact number/);assert.match(xml,/90000 00000/);assert.doesNotMatch(xml,/Contact \/ address/);assert.equal(parts['xl/worksheets/sheet2.xml'],undefined);
  const attachment={data:'data:image/jpeg;base64,AAAA',width:400,height:200};
- const withImages={...doc,showAttachments:true,attachments:{pan:attachment,accommodation:attachment,travel:attachment}};
+ const withImages={...doc,showAttachments:true,attachments:{pan:attachment,accommodation:[attachment,attachment],travel:[attachment,attachment,attachment]}};
  const second=unzipStore(create(withImages,ref,''));
  assert.ok(second['xl/worksheets/sheet2.xml']);assert.ok(second['xl/media/image1.jpeg']);assert.ok(second['xl/media/image2.jpeg']);
- assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="PAN card"/);assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="Accommodation bill"/);assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="Travel bill"/);assert.ok(second['xl/media/image3.jpeg']);
+ assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="PAN card"/);assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="Accommodation bill 2"/);assert.match(second['xl/drawings/drawing1.xml'].toString(),/name="Travel bill 3"/);
+ assert.equal(Object.keys(second).filter(k=>k.startsWith('xl/media/')).length,6);
+ assert.equal((second['xl/drawings/drawing1.xml'].toString().match(/<xdr:oneCellAnchor>/g)||[]).length,6);
+ assert.match(second['xl/worksheets/sheet2.xml'].toString(),/Accommodation bill 2/);
+ assert.match(second['xl/worksheets/sheet2.xml'].toString(),/Travel bill 3/);
+ assert.equal(unzipStore(create({...withImages,showAttachments:false},ref,''))['xl/worksheets/sheet2.xml'],undefined);
+ const legacy=unzipStore(create({...withImages,attachments:{pan:attachment,accommodation:attachment,travel:attachment}},ref,''));
+ assert.equal(Object.keys(legacy).filter(k=>k.startsWith('xl/media/')).length,3);
+ const full=unzipStore(create({...withImages,attachments:{pan:attachment,accommodation:Array(10).fill(attachment),travel:Array(10).fill(attachment)}},ref,''));
+ assert.equal(Object.keys(full).filter(k=>k.startsWith('xl/media/')).length,21);
+ assert.match(full['xl/worksheets/sheet2.xml'].toString(),/Travel bill 10/);
  // Exported untrusted user values are inline strings, never formulas.
  const unsafe=unzipStore(create({...doc,recipient:'=1+1'},ref,''));
  assert.match(unsafe['xl/worksheets/sheet1.xml'].toString(),/t="inlineStr"><is><t xml:space="preserve">=1\+1<\/t>/);

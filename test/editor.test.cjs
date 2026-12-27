@@ -1,8 +1,8 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../public/index.html'),'utf8');
-test('Ansnicore invoice: filename, amount, privacy and receipt attachments',()=>{
+test('Ansnicore invoice: filename, amount, privacy and receipt attachments',async()=>{
  const ids=new Map(),handlers={},data=new Map();
- const el=id=>{if(!ids.has(id))ids.set(id,{value:'',innerHTML:'',textContent:'',style:{},dataset:{},classList:{add(){},remove(){}},clientWidth:900});return ids.get(id)};
+ const el=id=>{if(!ids.has(id))ids.set(id,{value:'',innerHTML:'',textContent:'',style:{},dataset:{},click(){},classList:{add(){},remove(){}},clientWidth:900});return ids.get(id)};
  const sandbox={crypto:crypto.webcrypto,document:{getElementById:el,querySelectorAll:()=>[],querySelector:sel=>({focus(){handlers.focused=sel}}),addEventListener:(t,f)=>handlers[t]=f},window:{addEventListener(){}},localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},confirm:()=>true,prompt:()=> 'Saved copy',setTimeout:()=>1,clearTimeout(){},console};
  const c=vm.createContext(sandbox);const code=html.match(/<script>\s*([\s\S]+)<\/script>/)[1];vm.runInContext(code,c);const run=s=>vm.runInContext(s,c);
  assert.equal(el('editor-total').textContent,'₹0.00');
@@ -26,10 +26,29 @@ test('Ansnicore invoice: filename, amount, privacy and receipt attachments',()=>
  assert.equal(run('invoiceName(doc)'),'INV-SAMPLE-TRAINER-20261127-0915');
  assert.match(el('paper').innerHTML,/09:15/);assert.doesNotMatch(el('paper').innerHTML,/INV-SAMPLE-TRAINER/);
  assert.deepEqual(Array.from(run('Object.keys(templates)')),['invoice']);
- run("doc.attachments.pan=attachment({data:'data:image/jpeg;base64,AAAA',width:800,height:450});doc.attachments.accommodation=doc.attachments.pan;doc.attachments.travel=doc.attachments.pan;changed()");
- assert.match(el('paper').innerHTML,/Supporting documents/);assert.match(el('paper').innerHTML,/Accommodation bill/);assert.match(el('paper').innerHTML,/Travel bill/);
+ run("doc.attachments.pan=attachment({data:'data:image/jpeg;base64,AAAA',width:800,height:450});doc.attachments.accommodation=[doc.attachments.pan,doc.attachments.pan];doc.attachments.travel=[doc.attachments.pan,doc.attachments.pan,doc.attachments.pan];changed()");
+ assert.match(el('paper').innerHTML,/Supporting documents/);assert.match(el('paper').innerHTML,/Accommodation bill 2/);assert.match(el('paper').innerHTML,/Travel bill 3/);
+ assert.equal(el('accommodation-state').textContent,'2 / 10 images attached');
+ assert.match(el('travel-list').innerHTML,/Remove Travel bill 3/);
+ assert.equal(run("sanitize({...make(),attachments:{accommodation:doc.attachments.pan}}).attachments.accommodation.length"),1);
+ assert.equal(run("sanitize({...make(),attachments:{travel:Array(11).fill(doc.attachments.pan)}}).attachments.travel.length"),10);
+ handlers.click({target:{dataset:{removeReceipt:'travel',index:'1'}}});
+ assert.equal(run('doc.attachments.travel.length'),2);
+ assert.doesNotMatch(el('paper').innerHTML,/Travel bill 3/);
+ el('pan-btn').onclick();assert.equal(el('attachment-file').multiple,false);
+ el('accommodation-btn').onclick();assert.equal(el('attachment-file').multiple,true);
+ run("processAttachment=async file=>{if(file.bad)throw Error('Invalid image');return doc.attachments.pan}");
+ await el('attachment-file').onchange({target:{files:[{}, {bad:true}, {}, {}],value:'sample'}});
+ assert.equal(run('doc.attachments.accommodation.length'),5);
+ assert.match(el('toast').textContent,/1 failed/);
+ el('accommodation-btn').onclick();
+ await el('attachment-file').onchange({target:{files:Array(10).fill({}),value:'sample'}});
+ assert.equal(run('doc.attachments.accommodation.length'),10);assert.equal(el('accommodation-btn').disabled,true);
+ assert.match(el('toast').textContent,/5 skipped/);
+ el('clear-accommodation').onclick();assert.equal(run('doc.attachments.accommodation.length'),0);assert.equal(el('accommodation-btn').disabled,false);
+ assert.equal(run('doc.attachments.travel.length'),2);
  assert.doesNotMatch(data.get('ansnicore-invoice-v1'),/data:image\/jpeg/);
- assert.equal(run('store.current.attachments.pan'),null);assert.equal(run('store.current.attachments.accommodation'),null);assert.equal(run('store.current.attachments.travel'),null);
+ assert.equal(run('store.current.attachments.pan'),null);assert.equal(run('store.current.attachments.accommodation.length'),0);assert.equal(run('store.current.attachments.travel.length'),0);
  run('doc.showAttachments=false;changed()');assert.doesNotMatch(el('paper').innerHTML,/Supporting documents/);
  assert.equal(run("attachment({data:['data:image/jpeg;base64,AAAA'],width:1,height:1})"),null);
  assert.equal(run("attachment({data:'https://example.com/pan.jpg',width:800,height:450})"),null);
