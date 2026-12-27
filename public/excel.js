@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 Hari Balajee K · Devloom Studio (https://devloom.co.in/) · MIT License */
 /* Trainer Docs — small, standalone Open XML workbook exporter. MIT licensed. */
 (function(root){
 'use strict';
@@ -40,16 +41,16 @@ function create(doc,ref,words){
  function meta(label,value){let v=String(value??'');row([label,v],[3,0],Math.min(160,Math.max(22,Math.ceil(v.length/40)*17)),r=>'B'+r+':E'+r)}
  row([doc.title||'Document'],[1],30,merged);if(doc.subtitle)row([doc.subtitle],[],20,merged);
  meta('Date',doc.date);meta('Time',doc.time||'');
- section('Submitted by');meta('Name',doc.profile.name);if(doc.profile.role)meta('Designation',doc.profile.role);if(doc.profile.contact)meta('Contact / address',doc.profile.contact);
+ section('Submitted by');meta('Name',doc.profile.name);if(doc.profile.role)meta('Designation',doc.profile.role);if(doc.profile.contact)meta('Contact number',doc.profile.contact);
  section('Submitted to');meta('Recipient',doc.recipient);if(doc.recipientDetails)meta('Recipient details',doc.recipientDetails);
- if(doc.details.some(v=>v.label||v.value)){section('Additional information');for(const v of doc.details)if(v.label||v.value)meta(v.label,v.value)}
+ section('Additional information');meta('Type of Training',doc.typeOfTraining||'');for(const v of doc.details)if(v.label||v.value)meta(v.label,v.value)
  if(doc.message){section('Message / notes');const height=Math.min(390,Math.max(28,doc.message.split('\n').reduce((s,l)=>s+Math.max(1,Math.ceil(l.length/100)),0)*16));row([doc.message],[],height,merged)}
  if(doc.showItems){
    section('Payment breakdown (INR)');row(['Description','Details','Qty','Rate (INR)','Amount (INR)'],[2,2,2,2,2],24);const first=n+1;let sum=0;
    for(const item of doc.items){const q=Number(item.quantity)||0,r=Number(item.rate)||0,a=Math.round(q*r*(1+Number.EPSILON)*100)/100;sum+=Math.round(a*100);const height=Math.max(22,Math.min(160,Math.max(Math.ceil((item.name||'').length/30),Math.ceil((item.description||'').length/39))*17));row([item.name,item.description,q,r,{formula:'ROUND(C'+(n+1)+'*D'+(n+1)+',2)',value:a}],[0,0,0,4,4],height)}
    const end=n;row(['Total amount','','','',doc.items.length?{formula:'SUM(E'+first+':E'+end+')',value:sum/100}:0],[3,3,3,3,5],24,r=>'A'+r+':D'+r);if(words)meta('Amount in words',words);
  }
- if(doc.showBank){const p=doc.profile,bank=[['Account holder',p.accountHolder],['Account number',p.accountNumber],['Bank',p.bank],['Branch',p.branch],['IFSC',p.ifsc]].filter(([,v])=>v);if(bank.length){section('Bank details for payment');for(const [k,v] of bank)meta(k,v)}}
+ if(doc.showBank){const p=doc.profile,bank=[['Account holder',p.accountHolder],['Account number',p.accountNumber],['Bank',p.bank],['Branch',p.branch],['IFSC',p.ifsc],['PAN number',p.panNumber]].filter(([,v])=>v);if(bank.length){section('Bank details for payment');for(const [k,v] of bank)meta(k,v)}}
  const images=doc.showAttachments?Object.entries(doc.attachments||{}).filter(([,v])=>v&&/^data:image\/jpeg;base64,/.test(v.data||'')):[];
  const files={'xl/worksheets/sheet1.xml':sheet(rows,merges),'xl/styles.xml':styleXml};
  if(images.length){
